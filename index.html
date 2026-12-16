@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>KH COM Card Battle Simulator (Online Multi)</title>
+    <title>KHCOM v1.0.1</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;600;800;900&family=Noto+Sans+JP:wght@400;700;900&family=Cinzel:wght@500;700;900&display=swap" rel="stylesheet">
@@ -1138,7 +1138,7 @@
                         <div id="auth-login-form" class="flex flex-col gap-3">
                             <div>
                                 <label class="text-[11px] font-bold text-gray-600 block mb-1">ユーザーID</label>
-                                <input id="login-id" type="text" placeholder="KH-XXXXXX" maxlength="10" class="w-full bg-gray-100 border border-gray-300 font-mono font-bold uppercase text-sm rounded-lg px-3 py-2 outline-none focus:border-amber-400 tracking-wider">
+                                <input id="login-id" type="text" placeholder="@aiueo_123-abc" maxlength="31" autocomplete="username" class="w-full bg-gray-100 border border-gray-300 font-mono font-bold text-sm rounded-lg px-3 py-2 outline-none focus:border-amber-400 tracking-wider">
                             </div>
                             <div>
                                 <label class="text-[11px] font-bold text-gray-600 block mb-1">パスワード</label>
@@ -1155,11 +1155,15 @@
                         </div>
                         <div id="auth-register-form" class="hidden flex flex-col gap-3">
                             <div>
-                                <label class="text-[11px] font-bold text-gray-600 block mb-1">ユーザー名（後で変更可能）</label>
+                                <label class="text-[11px] font-bold text-gray-600 block mb-1">専用ID（@から始めてください）</label>
+                                <input id="register-id" type="text" maxlength="31" placeholder="@aiueo_123-abc" autocomplete="username" class="w-full bg-gray-100 border border-gray-300 font-mono font-bold text-sm rounded-lg px-3 py-2 outline-none focus:border-amber-400">
+                            </div>
+                            <div>
+                                <label class="text-[11px] font-bold text-gray-600 block mb-1">ゲーム内の名前</label>
                                 <input id="register-name" type="text" maxlength="12" placeholder="例: ソラ" class="w-full bg-gray-100 border border-gray-300 font-bold text-sm rounded-lg px-3 py-2 outline-none focus:border-amber-400">
                             </div>
                             <div>
-                                <label class="text-[11px] font-bold text-gray-600 block mb-1">パスワード（4文字以上）</label>
+                                <label class="text-[11px] font-bold text-gray-600 block mb-1">パスワード（6文字以上）</label>
                                 <input id="register-password" type="password" class="w-full bg-gray-100 border border-gray-300 text-gray-800 text-sm rounded-lg px-3 py-2 outline-none focus:border-amber-400">
                             </div>
                             <div>
@@ -1171,7 +1175,7 @@
                                 アカウント作成
                             </button>
                             <p class="text-[10px] text-gray-500 leading-relaxed">
-                                ※このアカウントはお使いのブラウザに保存されます。別のブラウザ・端末では復元できません。
+                                ※アカウントとゲームの進行状況はFirebaseに保存されます。
                             </p>
                         </div>
                     </div>
@@ -1284,7 +1288,17 @@
         </div>
     </div>
 
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
     <script>
+        const firebaseConfig = { apiKey: "AIzaSyBdd7Xsi5gq4YYjsTDFrTI1dJLO4LXhHH8", authDomain: "yoshi132-sc2.firebaseapp.com", projectId: "yoshi132-sc2", storageBucket: "yoshi132-sc2.firebasestorage.app", messagingSenderId: "548331081861", appId: "1:548331081861:web:5cc07bbb2a3fe5471a99ec6", measurementId: "G-QZH0DLZ206" };
+        let firebaseAuth = null, firebaseDb = null, firebaseReady = false, firebaseUser = null, cloudSaveTimer = null;
+        try { firebase.initializeApp(firebaseConfig); firebaseAuth = firebase.auth(); firebaseDb = firebase.firestore(); firebaseReady = true; } catch (error) { console.error("Firebase initialization failed:", error); }
+        function customIdToEmail(rawId) { const id = String(rawId || "").trim().toLowerCase(); if (!/^@[a-z0-9][a-z0-9._-]{2,29}$/.test(id)) throw new Error("IDは@から始め、英数字・_・-・.を使った3〜30文字で入力してください。"); return id.slice(1) + "@khcom-login.firebaseapp.com"; }
+        function scheduleCloudSave() { if (!firebaseReady || !firebaseUser) return; clearTimeout(cloudSaveTimer); cloudSaveTimer = setTimeout(saveGameProgressToCloud, 700); }
+        async function saveGameProgressToCloud() { if (!firebaseReady || !firebaseUser) return; const data = { deck: localStorage.getItem("khcom_deck_v1") || "[]", unlockedCards: localStorage.getItem("khcom_unlocked_cards_v1") || "[]", winCount: localStorage.getItem("khcom_win_count_v1") || "0", updatedAt: firebase.firestore.FieldValue.serverTimestamp() }; try { await firebaseDb.collection("users").doc(firebaseUser.uid).collection("saves").doc("main").set(data, { merge: true }); } catch (error) { console.error("Cloud save failed:", error); showToast("クラウド保存に失敗しました。通信状態を確認してください。", 4000); } }
+        async function loadGameProgressFromCloud() { if (!firebaseReady || !firebaseUser) return; try { const snap = await firebaseDb.collection("users").doc(firebaseUser.uid).collection("saves").doc("main").get(); if (!snap.exists) { await saveGameProgressToCloud(); return; } const data = snap.data() || {}; if (typeof data.deck === "string") localStorage.setItem("khcom_deck_v1", data.deck); if (typeof data.unlockedCards === "string") localStorage.setItem("khcom_unlocked_cards_v1", data.unlockedCards); if (typeof data.winCount === "string") localStorage.setItem("khcom_win_count_v1", data.winCount); unlockedCardsCache = null; winCountCache = 0; loadUnlockedCards(); loadWinCount(); const restoredDeck = loadDeck(); if (restoredDeck) player.deck = restoredDeck; else { player.deck = buildDefaultDeck(); saveDeck(); } renderDeckBuilder(); renderHand(); } catch (error) { console.error("Cloud load failed:", error); showToast("クラウドデータを読み込めませんでした。", 4000); } }
         /* ================= VIEWPORT FIT ================= */
         const VIEWPORT_W = 1280;
         const VIEWPORT_H = 800;
@@ -1681,6 +1695,7 @@
         }
         function saveUnlockedCards() {
             try { localStorage.setItem(UNLOCKED_KEY, JSON.stringify(unlockedCardsCache || [])); } catch (e) {}
+            scheduleCloudSave();
         }
         function loadWinCount() {
             try {
@@ -1692,6 +1707,7 @@
         function saveWinCount(n) {
             winCountCache = n;
             try { localStorage.setItem(WIN_COUNT_KEY, String(n)); } catch (e) {}
+            scheduleCloudSave();
         }
         function isCardUnlocked(cardId) {
             loadUnlockedCards();
@@ -1855,16 +1871,13 @@
             return 'kh-' + Date.now().toString(36).slice(-6);
         }
         function displayAccountId(id) {
-            return id.replace(/^kh-/, 'KH-').toUpperCase();
+            if (currentAccount && (id === currentAccount.id || id === currentAccount.loginId)) return currentAccount.loginId || String(id);
+            return String(id || '');
         }
         function normalizeAccountId(input) {
             if (!input) return null;
-            let s = String(input).trim().toLowerCase();
-            s = s.replace(/[^a-z0-9]/g, '');
-            if (!s) return null;
-            if (s.startsWith('kh') && s.length === 8) return 'kh-' + s.slice(2);
-            if (s.length === 6) return 'kh-' + s;
-            return null;
+            const id = String(input).trim().toLowerCase();
+            return /^@[a-z0-9][a-z0-9._-]{2,29}$/.test(id) ? id : null;
         }
         async function hashPassword(password) {
             const input = password + '::khcom-salt::';
@@ -1882,41 +1895,43 @@
             }
             return 'fb_' + Math.abs(h).toString(16);
         }
-        async function registerAccount(name, password) {
-            name = (name || '').trim();
-            if (name.length < 1) return { ok: false, error: 'ユーザー名を入力してください。' };
-            if (name.length > 12) name = name.substring(0, 12);
-            if (!password || password.length < 4) return { ok: false, error: 'パスワードは4文字以上必要です。' };
-            const accounts = loadAccounts();
-            const id = generateAccountId();
-            const passwordHash = await hashPassword(password);
-            const account = { id, name, passwordHash, createdAt: Date.now() };
-            accounts.push(account);
-            accountsCache = accounts;
-            saveAccounts();
-            return { ok: true, account: { id: account.id, name: account.name } };
+        async function registerAccount(rawId, name, password) {
+            if (!firebaseReady) return { ok: false, error: 'Firebaseに接続できません。設定を確認してください。' };
+            name = (name || '').trim().slice(0, 12);
+            if (!name) return { ok: false, error: 'ゲーム内の名前を入力してください。' };
+            if (!password || password.length < 6) return { ok: false, error: 'パスワードは6文字以上必要です。' };
+            let email;
+            try { email = customIdToEmail(rawId); } catch (error) { return { ok: false, error: error.message }; }
+            try {
+                const credential = await firebaseAuth.createUserWithEmailAndPassword(email, password);
+                const account = { id: credential.user.uid, uid: credential.user.uid, loginId: String(rawId).trim().toLowerCase(), name };
+                await firebaseDb.collection('users').doc(credential.user.uid).set({ loginId: account.loginId, name, createdAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+                return { ok: true, account, user: credential.user };
+            } catch (error) {
+                const messages = { 'auth/email-already-in-use': 'このIDはすでに使われています。', 'auth/weak-password': 'パスワードは6文字以上にしてください。', 'auth/invalid-email': 'IDの形式を確認してください。', 'auth/network-request-failed': '通信に失敗しました。ネットワークを確認してください。' };
+                return { ok: false, error: messages[error.code] || 'アカウントを作成できませんでした。Firebaseの設定を確認してください。' };
+            }
         }
         async function loginAccount(rawId, password) {
-            const id = normalizeAccountId(rawId);
-            if (!id) return { ok: false, error: 'ユーザーIDの形式が正しくありません。' };
-            const accounts = loadAccounts();
-            const account = accounts.find(a => a.id === id);
-            if (!account) return { ok: false, error: 'アカウントが見つかりません。' };
-            const hash = await hashPassword(password || '');
-            if (hash !== account.passwordHash) return { ok: false, error: 'パスワードが違います。' };
-            return { ok: true, account: { id: account.id, name: account.name } };
+            if (!firebaseReady) return { ok: false, error: 'Firebaseに接続できません。設定を確認してください。' };
+            let email;
+            try { email = customIdToEmail(rawId); } catch (error) { return { ok: false, error: error.message }; }
+            try {
+                const credential = await firebaseAuth.signInWithEmailAndPassword(email, password || '');
+                const snap = await firebaseDb.collection('users').doc(credential.user.uid).get();
+                const profile = snap.exists ? snap.data() : {};
+                return { ok: true, user: credential.user, account: { id: credential.user.uid, uid: credential.user.uid, loginId: String(rawId).trim().toLowerCase(), name: profile.name || 'プレイヤー' } };
+            } catch (error) {
+                const messages = { 'auth/user-not-found': 'アカウントが見つかりません。', 'auth/invalid-credential': 'IDまたはパスワードが違います。', 'auth/wrong-password': 'IDまたはパスワードが違います。', 'auth/invalid-email': 'IDの形式を確認してください。', 'auth/too-many-requests': '試行回数が多すぎます。しばらくしてからお試しください。', 'auth/network-request-failed': '通信に失敗しました。ネットワークを確認してください。' };
+                return { ok: false, error: messages[error.code] || 'ログインできませんでした。' };
+            }
         }
         function setCurrentAccount(account) {
             currentAccount = account;
-            if (account) saveSession(account.id);
-            else clearSession();
             updateAccountUI();
             updateFriendButtonBadge();
             updateRequestTabBadge();
-            if (account) {
-                renderFriendList();
-                renderFriendRequests();
-            }
+            if (account) { renderFriendList(); renderFriendRequests(); }
         }
         function updateAccountUI() {
             const chipName = document.getElementById('header-account-name');
@@ -1927,7 +1942,7 @@
             if (currentAccount) {
                 if (chipName) chipName.innerText = currentAccount.name;
                 if (chipIcon) chipIcon.innerText = '🌟';
-                if (menuHint) menuHint.innerText = displayAccountId(currentAccount.id);
+                if (menuHint) menuHint.innerText = displayAccountId(currentAccount.loginId || currentAccount.id);
                 if (onlineBadge) {
                     onlineBadge.innerText = 'READY';
                     onlineBadge.className = 'text-[9px] font-black bg-emerald-100 text-emerald-700 border border-emerald-400/50 px-2 py-0.5 rounded-full tracking-wider animate-pulse';
@@ -1949,7 +1964,7 @@
                     loggedView.classList.remove('hidden');
                     const idEl = document.getElementById('account-id-display');
                     const nameEl = document.getElementById('account-name-input');
-                    if (idEl) idEl.innerText = displayAccountId(currentAccount.id);
+                    if (idEl) idEl.innerText = displayAccountId(currentAccount.loginId || currentAccount.id);
                     if (nameEl) nameEl.value = currentAccount.name;
                 } else {
                     guestView.classList.remove('hidden');
@@ -1958,21 +1973,12 @@
             }
             const onlineAccName = document.getElementById('online-menu-account-name');
             if (onlineAccName) {
-                onlineAccName.innerText = currentAccount ? `${currentAccount.name} (${displayAccountId(currentAccount.id)})` : 'ゲスト';
+                onlineAccName.innerText = currentAccount ? `${currentAccount.name} (${displayAccountId(currentAccount.loginId || currentAccount.id)})` : 'ゲスト';
             }
         }
         function renderSavedAccounts() {
             const section = document.getElementById('saved-accounts-section');
-            const list = document.getElementById('saved-accounts-list');
-            if (!section || !list) return;
-            const accounts = loadAccounts();
-            if (accounts.length === 0) { section.classList.add('hidden'); return; }
-            section.classList.remove('hidden');
-            list.innerHTML = accounts.map(a => `
-                <button onclick="fillLoginId('${a.id}')" class="text-[10px] bg-gray-100 hover:bg-gray-200 text-amber-700 font-bold px-2 py-1 rounded border border-gray-300 transition-all">
-                    ${escapeHtml(a.name)} <span class="text-gray-500 font-mono">(${displayAccountId(a.id)})</span>
-                </button>
-            `).join('');
+            if (section) section.classList.add('hidden');
         }
         function fillLoginId(id) {
             const el = document.getElementById('login-id');
@@ -2510,7 +2516,7 @@
         }
         function copyMyId() {
             if (!currentAccount) return;
-            const text = displayAccountId(currentAccount.id);
+            const text = displayAccountId(currentAccount.loginId || currentAccount.id);
             try {
                 navigator.clipboard.writeText(text).then(() => showToast('📋 ユーザーIDをコピーしました'), () => showToast('コピーできませんでした'));
             } catch (e) { showToast('コピーできませんでした'); }
@@ -2630,18 +2636,23 @@
         }
 
         function initAccountSystem() {
-            loadAccounts();
             loadFriendsAll();
             loadRequestsAll();
-            const session = loadSession();
-            if (session && session.accountId) {
-                const acc = loadAccounts().find(a => a.id === session.accountId);
-                if (acc) currentAccount = { id: acc.id, name: acc.name };
-            }
             updateAccountUI();
             updateFriendButtonBadge();
             updateRequestTabBadge();
-            if (currentAccount) startPresence();
+            if (!firebaseReady) { showToast('Firebaseに接続できません。設定を確認してください。', 5000); return; }
+            firebaseAuth.onAuthStateChanged(async user => {
+                firebaseUser = user;
+                if (!user) { stopPresence(); setCurrentAccount(null); return; }
+                try {
+                    const snap = await firebaseDb.collection('users').doc(user.uid).get();
+                    const profile = snap.exists ? snap.data() : {};
+                    setCurrentAccount({ id: user.uid, uid: user.uid, loginId: profile.loginId || '', name: profile.name || 'プレイヤー' });
+                    await loadGameProgressFromCloud();
+                    startPresence();
+                } catch (error) { console.error('Account initialization failed:', error); showToast('アカウント情報を読み込めませんでした。', 4000); }
+            });
         }
 
         function buildDefaultDeck() {
@@ -2682,6 +2693,7 @@
                     element: c.element, desc: c.desc, damage: c.damage
                 }));
                 localStorage.setItem(DECK_KEY, JSON.stringify(toSave));
+                scheduleCloudSave();
             } catch (e) {}
         }
 
