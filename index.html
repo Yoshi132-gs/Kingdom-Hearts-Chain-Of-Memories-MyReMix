@@ -3447,7 +3447,7 @@
                 }
 
                 return `
-                    <div id="hand-card-${idx}" class="flex-shrink-0 w-24 bg-white rounded-xl p-1 border ${isShortcut ? 'border-amber-400 ring-2 ring-amber-400/50' : 'border-gray-300'} ${advantageClass} relative flex flex-col gap-1 transition-transform">
+                    <div id="hand-card-${idx}" onmouseenter="setHoveredHandCard(${idx})" onmouseleave="if (hoveredHandCardIndex === ${idx}) hoveredHandCardIndex = -1" class="flex-shrink-0 w-24 bg-white rounded-xl p-1 border ${isShortcut ? 'border-amber-400 ring-2 ring-amber-400/50' : 'border-gray-300'} ${advantageClass} relative flex flex-col gap-1 transition-transform">
                         ${isShortcut ? `<span class="absolute -top-2 left-1/2 -translate-x-1/2 bg-amber-400 text-gray-950 font-black text-[9px] px-1.5 py-0.2 rounded-full shadow z-20">SHORTCUT</span>` : ''}
                         ${advantageBadge}
                         <div onclick="${canUse ? `playCard(${idx})` : ''}" class="w-full h-28 ${bgClass} ${zeroGlow} ${consumed} card-frame rounded-lg p-1.5 flex flex-col justify-between ${canUse ? 'cursor-pointer' : 'cursor-not-allowed opacity-70'} relative overflow-hidden">
@@ -3651,6 +3651,11 @@
             if (battleMode !== 'cpu' && pendingPlay) return false;
             return true;
         }
+        let hoveredHandCardIndex = -1;
+        function setHoveredHandCard(index) {
+            hoveredHandCardIndex = index;
+        }
+
         function stockCard(index) {
             if (isBattleOver || isReloading || player.stock.length >= 3) return;
             if (fieldCard && isFieldCardMine()) return;
@@ -4091,6 +4096,26 @@
                 if (fr && !fr.classList.contains('hidden')) closeFriendModal();
                 const rp = document.getElementById('rematch-prompt');
                 if (rp && !rp.classList.contains('hidden')) hideRematchPrompt();
+            }
+        });
+
+        // カードにマウスを乗せて Z でストック、X でストック技を発動。
+        document.addEventListener('keydown', (e) => {
+            if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+            const key = e.key.toLowerCase();
+            if (key !== 'z' && key !== 'x') return;
+            const active = document.activeElement;
+            if (active && (active.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName))) return;
+            const battleTab = document.getElementById('tab-battle');
+            if (!battleTab || battleTab.classList.contains('hidden')) return;
+            if (key === 'z') {
+                if (hoveredHandCardIndex >= 0) {
+                    e.preventDefault();
+                    stockCard(hoveredHandCardIndex);
+                }
+            } else {
+                e.preventDefault();
+                releaseStock();
             }
         });
 
