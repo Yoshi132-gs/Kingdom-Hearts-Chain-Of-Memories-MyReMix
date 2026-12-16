@@ -1661,8 +1661,6 @@
         };
         const COUNTER_WINDOW_MS = 1800;
 
-        const ACCOUNTS_KEY = 'khcom_accounts_v1';
-        const SESSION_KEY = 'khcom_session_v1';
         const FRIENDS_KEY = 'khcom_friends_v1';
         const REQUESTS_KEY = 'khcom_friend_requests_v1';
         const DECK_KEY = 'khcom_deck_v1';
@@ -1759,33 +1757,8 @@
         }
 
         let currentAccount = null;
-        let accountsCache = null;
         let friendsCache = {};
 
-        function loadAccounts() {
-            if (accountsCache) return accountsCache;
-            try {
-                const raw = localStorage.getItem(ACCOUNTS_KEY);
-                accountsCache = raw ? JSON.parse(raw) : [];
-            } catch (e) { accountsCache = []; }
-            return accountsCache;
-        }
-        function saveAccounts() {
-            try { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accountsCache || [])); } catch (e) {}
-        }
-        function loadSession() {
-            try {
-                const raw = localStorage.getItem(SESSION_KEY);
-                if (!raw) return null;
-                return JSON.parse(raw);
-            } catch (e) { return null; }
-        }
-        function saveSession(accountId) {
-            try { localStorage.setItem(SESSION_KEY, JSON.stringify({ accountId, at: Date.now() })); } catch (e) {}
-        }
-        function clearSession() {
-            try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
-        }
         function loadFriendsAll() {
             try {
                 const raw = localStorage.getItem(FRIENDS_KEY);
@@ -1858,18 +1831,6 @@
             reqs.outgoing = reqs.outgoing.filter(r => r.toId !== toId);
             setMyRequests(reqs);
         }
-        function generateAccountId() {
-            const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-            const accounts = loadAccounts();
-            let attempts = 0;
-            while (attempts++ < 50) {
-                let code = '';
-                for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
-                const id = 'kh-' + code;
-                if (!accounts.some(a => a.id === id)) return id;
-            }
-            return 'kh-' + Date.now().toString(36).slice(-6);
-        }
         function displayAccountId(id) {
             if (currentAccount && (id === currentAccount.id || id === currentAccount.loginId)) return currentAccount.loginId || String(id);
             return String(id || '');
@@ -1878,22 +1839,6 @@
             if (!input) return null;
             const id = String(input).trim().toLowerCase();
             return /^@[a-z0-9][a-z0-9._-]{2,29}$/.test(id) ? id : null;
-        }
-        async function hashPassword(password) {
-            const input = password + '::khcom-salt::';
-            if (window.crypto && crypto.subtle && crypto.subtle.digest) {
-                try {
-                    const data = new TextEncoder().encode(input);
-                    const hash = await crypto.subtle.digest('SHA-256', data);
-                    return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
-                } catch (e) {}
-            }
-            let h = 0;
-            for (let i = 0; i < input.length; i++) {
-                h = ((h << 5) - h) + input.charCodeAt(i);
-                h |= 0;
-            }
-            return 'fb_' + Math.abs(h).toString(16);
         }
         async function registerAccount(rawId, name, password) {
             if (!firebaseReady) return { ok: false, error: 'Firebaseに接続できません。設定を確認してください。' };
