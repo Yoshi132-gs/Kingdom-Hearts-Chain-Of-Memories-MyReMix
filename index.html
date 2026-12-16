@@ -2577,52 +2577,56 @@
             }, 800);
         }
         async function doRegister() {
+            const idEl = document.getElementById('register-id');
             const nameEl = document.getElementById('register-name');
             const pw1El = document.getElementById('register-password');
             const pw2El = document.getElementById('register-password2');
             const errEl = document.getElementById('register-error');
+            const id = idEl ? idEl.value : '';
             const name = nameEl ? nameEl.value : '';
             const pw1 = pw1El ? pw1El.value : '';
             const pw2 = pw2El ? pw2El.value : '';
             if (errEl) errEl.classList.add('hidden');
-            if (!name.trim()) { if (errEl) { errEl.innerText = 'ユーザー名を入力してください。'; errEl.classList.remove('hidden'); } return; }
-            if (!pw1 || pw1.length < 4) { if (errEl) { errEl.innerText = 'パスワードは4文字以上必要です。'; errEl.classList.remove('hidden'); } return; }
+            if (!id.trim()) { if (errEl) { errEl.innerText = '専用IDを入力してください。'; errEl.classList.remove('hidden'); } return; }
+            if (!name.trim()) { if (errEl) { errEl.innerText = 'ゲーム内の名前を入力してください。'; errEl.classList.remove('hidden'); } return; }
+            if (!pw1 || pw1.length < 6) { if (errEl) { errEl.innerText = 'パスワードは6文字以上必要です。'; errEl.classList.remove('hidden'); } return; }
             if (pw1 !== pw2) { if (errEl) { errEl.innerText = 'パスワードが一致しません。'; errEl.classList.remove('hidden'); } return; }
-            const result = await registerAccount(name, pw1);
+            const result = await registerAccount(id, name, pw1);
             if (!result.ok) {
                 if (errEl) { errEl.innerText = result.error; errEl.classList.remove('hidden'); }
-                playSound('hit');
-                return;
+                playSound('hit'); return;
             }
             setCurrentAccount(result.account);
+            await loadGameProgressFromCloud();
             startPresence();
             closeAccountMenu();
-            showToast(`✅ アカウントを作成しました (ID: ${displayAccountId(result.account.id)})`, 4000);
+            showToast('アカウントを作成しました (ID: ' + displayAccountId(result.account.loginId) + ')', 4000);
             playSound('victory');
         }
-        function doLogout() {
+        async function doLogout() {
             if (!currentAccount) return;
             if (!confirm('ログアウトしますか？')) return;
             stopPresence();
+            if (firebaseAuth) { try { await firebaseAuth.signOut(); } catch (error) { console.error(error); } }
+            firebaseUser = null;
             setCurrentAccount(null);
             closeAccountMenu();
             showToast('ログアウトしました');
             playSound('stock');
         }
-        function saveAccountName() {
-            if (!currentAccount) return;
+        async function saveAccountName() {
+            if (!currentAccount || !firebaseUser) return;
             const el = document.getElementById('account-name-input');
             if (!el) return;
-            let name = el.value.trim();
+            const name = el.value.trim().slice(0, 12);
             if (!name) { showToast('ユーザー名を入力してください'); return; }
-            if (name.length > 12) name = name.substring(0, 12);
-            const accounts = loadAccounts();
-            const acc = accounts.find(a => a.id === currentAccount.id);
-            if (acc) { acc.name = name; saveAccounts(); }
-            currentAccount.name = name;
-            updateAccountUI();
-            showToast('ユーザー名を更新しました');
-            playSound('notify');
+            try {
+                await firebaseDb.collection('users').doc(firebaseUser.uid).set({ name }, { merge: true });
+                currentAccount.name = name;
+                updateAccountUI();
+                showToast('ユーザー名を更新しました');
+                playSound('notify');
+            } catch (error) { showToast('名前を保存できませんでした。'); }
         }
 
         function initAccountSystem() {
